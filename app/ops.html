@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ops console</title>
+<style>body{font-family:system-ui,sans-serif;margin:1rem;background:#fff;color:#111}table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #ddd;padding:.3rem;text-align:left}tbody tr{cursor:pointer}.wrap{overflow-x:auto}
+#m{font-weight:600}select,button,input{padding:.4rem}</style>
+<h2>NDR ops console</h2><p id="m"></p>
+<p><button id="pull">Pull 5 new NDRs</button> <select id="status"><option value="">All statuses</option><option>open</option><option>confirm</option><option>handoff</option><option>closed</option><option>opted_out</option></select>
+<select id="reason"><option value="">All reasons</option><option>CUSTOMER_NOT_REACHABLE</option><option>FUTURE_DELIVERY_REQUESTED</option><option>ADDRESS_ISSUE</option><option>COD_NOT_READY</option><option>CUSTOMER_REFUSED</option></select>
+<select id="lang"><option value="">All languages</option><option>en</option><option>hinglish</option><option>hi</option><option>ta</option></select></p>
+<div class="wrap"><table><thead><tr><th>AWB<th>Reason<th>Lang<th>Status<th>Outcome<th>Human?</tr></thead><tbody id="rows"></tbody></table></div>
+<div id="d" hidden><h3 id="h"></h3><p><a id="chat" target="_blank">Open customer chat</a> <button id="take">Take over</button> <button id="back">Hand back</button></p>
+<ul id="tl"></ul><input id="t" placeholder="Reply as ops"> <button id="send">Send</button></div>
+<script>
+const $ = id => document.getElementById(id);
+let current = null;
+const el = (tag, text) => {const e = document.createElement(tag); e.textContent = text ?? ""; return e};
+async function api(path, options){
+  const r = await fetch("/api/ops/" + path, options);
+  if(!r.ok){alert((await r.json()).detail); throw 0}
+  return r.json();
+}
+async function load(){
+  const q = new URLSearchParams({status:$("status").value, reason:$("reason").value, lang:$("lang").value});
+  const data = await api("conversations?" + q);
+  $("m").textContent = Object.entries(data.metrics).map(([k,v]) => k.replaceAll("_"," ") + ": " + (v ?? "-")).join("  |  ");
+  $("rows").replaceChildren(...data.items.map(c => {
+    const tr = el("tr");
+    tr.append(...[c.awb,c.reason,c.lang,c.status,c.outcome,c.takeover?"yes":""].map(v => el("td",v)));
+    tr.onclick = () => open_(c);
+    return tr}));
+  if(current) detail();
+}
+async function detail(){
+  const items = await api("conversations/" + current);
+  $("tl").replaceChildren(...items.map(i => el("li", new Date(i.at*1000).toLocaleString() + " · " + i.kind + ": " + i.text)));
+}
+function open_(c){current = c.id; $("d").hidden = false; $("h").textContent = c.awb; $("chat").href = "/chat/" + c.id; detail()}
+const post = (path, body) => api(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: body && JSON.stringify(body)}).then(load);
+$("take").onclick = () => post("conversations/" + current + "/takeover?on=true");
+$("back").onclick = () => post("conversations/" + current + "/takeover?on=false");
+$("send").onclick = () => {if($("t").value.trim()) post("conversations/" + current + "/messages", {text:$("t").value}).then(() => $("t").value = "")};
+$("pull").onclick = () => post("pull");
+for(const id of ["status","reason","lang"]) $(id).onchange = load;
+load(); setInterval(load, 5000);
+</script>
