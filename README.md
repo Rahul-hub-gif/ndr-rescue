@@ -24,18 +24,19 @@ uvicorn app.main:create_app --factory
 | Feature | Status |
 |---|---|
 | TMS client: retries, rate limit, pagination, idempotency | Built; failure cases tested against a fake TMS, re-attempt verified on the sandbox |
-| Agent in English, Hinglish, Hindi, Tamil | Rule-based; weak on new phrasings |
+| Agent in English, Hinglish, Hindi, Tamil | Rules first, Gemini fallback |
 | Confirmation, pincode check, reminder, refusal, abuse, STOP | Built |
 | Ops console, takeover, metrics, timeline | Built |
-| PII | No LLM is used, so no customer data goes to an AI service |
-| LLM, per-brand settings, voice calls | Not built |
+| AI fallback | Gemini classifies messages the rules cannot; code still decides and confirms |
+| PII | Messages that look like they hold an address or name are not sent to the AI; long numbers are masked. This is pattern-based, not a guarantee |
+| Per-brand settings, voice calls | Not built |
 
 **Sandbox check (27 Dec):** reading NDRs, shipments and pincodes works, and the deployed app booked a re-attempt end to end. Address change, prepaid, RTO and opt-out writes are not yet verified on the sandbox.
 
 ## Evaluation
-`python -m eval.run sample_conversations.jsonl` scored 300/300. This overstates real accuracy: the samples are templated and the rules were written after reading them. New phrasings such as "send it after 2 days" or Tamil in Latin letters are not understood.
+`python -m eval.run sample_conversations.jsonl` scored 300/300. This overstates real accuracy: the samples are templated and the rules were written after reading them. Before the AI fallback, phrasings such as "send it after 2 days" or Tamil in Latin letters were not understood. The 300 samples were scored with rules only.
 
-LLM cost per rescued shipment is INR 0, as no LLM is used. Staff and paid-hosting costs are not included.
+The demo uses Gemini's free tier. Paid LLM cost per rescued shipment has not been measured. Staff and paid-hosting costs are not included.
 
 ## AI usage log
 - Claude (Anthropic) wrote the application code, tests and these documents.

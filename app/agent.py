@@ -42,6 +42,7 @@ def parse_address(text):
 class Agent:
     def __init__(self, reason, city, today, execute, serviceable=lambda pin: True, language="en", order=None):
         self.order, self.locked = order, False
+        self.llm = None
         self.reason, self.city, self.today = reason, city, today
         self.execute, self.serviceable, self.lang = execute, serviceable, language
         self.state, self.pending, self.address = "open", None, None
@@ -94,6 +95,9 @@ class Agent:
 
         day = next((d for d, p in DAYS if has(p, text)), None)
         slot = next((s for s, p in SLOTS if has(p, text)), None)
+        if slot and day is None and self.day is None:  # e.g. "friday evening"
+            reply = self._ask_ai(text)
+            if reply: return reply
         if slot or (day is not None and day > 0):
             return self._reattempt(day, slot)
         if self.state == "confirm":
@@ -109,7 +113,27 @@ class Agent:
     def _fallback(self, text):
         if self.order and has(ORDER, text): return self._say("order", **self.order)
         if has(WHEN, text): return self._say("when")
-        return self._say("redirect")
+        return self._ask_ai(text) or self._say("redirect")
+
+    def _ask_ai(self, text):
+        if not self.llm or self.reason == "ADDRESS_ISSUE": return None
+        found = self.llm(text, self.today)
+        intent, day, slot = found.get("intent"), found.get("day"), found.get("slot")
+        if intent is None: return None
+        self.events.append("ai:" + str(intent))
+        if not self.locked and found.get("language") in ("en", "hi", "hinglish", "ta"):
+            self.lang = found["language"]
+        if intent == "reattempt":
+            day = day if type(day) is int and 0 <= day <= 3 else None
+            return self._reattempt(day, slot if slot in ("morning", "afternoon", "evening") else None)
+        if intent in ("rto", "prepaid"): return self._propose({"action": intent})
+        if intent == "when": return self._say("when")
+        if intent == "order" and self.order: return self._say("order", **self.order)
+        if intent == "money": return self._say("no_promise")
+        if intent == "abuse":
+            self.state = "closed"
+            return self._say("polite_close")
+        return None
 
     def _do(self, action):
         try:

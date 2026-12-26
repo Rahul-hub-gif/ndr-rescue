@@ -3,6 +3,7 @@ import datetime as dt
 import base64, hashlib, hmac, json, statistics, sqlite3, threading, time, uuid
 from collections import defaultdict
 from cryptography.fernet import Fernet
+from app.llm import understand
 from app.agent import Agent, STOP, has
 from app.replies import LANGS
 from app.tms import IST, TMSClient, TMSError
@@ -66,7 +67,9 @@ class Service:
             # Response shape is unconfirmed: check with scripts/smoke.py.
             return body.get("serviceable", True) is not False
 
-        return Agent(info["reason"], info["city"], self.today(), execute, serviceable, info["lang"], info.get("order"))
+        agent = Agent(info["reason"], info["city"], self.today(), execute, serviceable, info["lang"], info.get("order"))
+        agent.llm = understand
+        return agent
 
     def _save(self, cid, agent, info):
         data = {f: getattr(agent, f) for f in FIELDS}
