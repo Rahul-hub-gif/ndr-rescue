@@ -14,6 +14,9 @@ RTO = r"(don'?t|do not) (want|need)(?! to| a call| you)|no need(?! to)|not (need
 KEEP = r"(don'?t|do not) (cancel|return)( it| this)?|(cancel|return|wapas) (mat|na) (karo|karna|bhejo)|रद्द (मत|न) करें|रद्द मत कीजिए|ரத்து செய்யாதீர்கள்"
 YES = r"\b(yes|yeah|correct|confirm|ok|okay|haan|han|sahi|theek)\b|हाँ|हां|सही|ஆம்|சரி"
 NO = r"\b(no|nope|wrong|nahi|galat)\b|नहीं|गलत|இல்லை|தவறு"
+SWITCH = r"(speak|talk|reply|chat|type|message) (to me )?in (english|hindi|hinglish|tamil)|^\W*(english|hindi|hinglish|tamil)( please| pls)?\W*$"
+ORDER = r"order (id|number|details?)|tracking (id|number)|\bawb\b|what('s| is)( there)? in (my|the) (order|parcel|package)|what did i order|which (order|product|item)|kya order|kaunsa order"
+WHEN = r"when (can|will|do) (you|it|u)\b|what (time|slots?|days?)|kab (deliver|aayega|bhej)|कब (आएगा|भेज)|எப்போது"
 DAYS = [(2, r"day after|parso|परसों|நாளை மறுநாள்"), (1, r"tomorrow|\bkal\b|कल|நாளை"),
         (0, r"\btoday\b|\baaj\b|आज|இன்று")]
 SLOTS = [("morning", r"morning|subah|सुबह|காலை"), ("afternoon", r"afternoon|dopahar|दोपहर|மதியம்"),
@@ -37,7 +40,8 @@ def parse_address(text):
     return ", ".join(line).strip(" .।"), landmark
 
 class Agent:
-    def __init__(self, reason, city, today, execute, serviceable=lambda pin: True, language="en"):
+    def __init__(self, reason, city, today, execute, serviceable=lambda pin: True, language="en", order=None):
+        self.order, self.locked = order, False
         self.reason, self.city, self.today = reason, city, today
         self.execute, self.serviceable, self.lang = execute, serviceable, language
         self.state, self.pending, self.address = "open", None, None
@@ -63,12 +67,20 @@ class Agent:
     def handle(self, text):
         if self.state == "opted_out": return []
         text = text.replace("\u2019", "'")  # phones type a curly apostrophe
-        self.lang = detect_language(text) or self.lang
+        if not self.locked:
+            self.lang = detect_language(text) or self.lang
         if has(STOP, text):
             ok = self._do({"action": "opt_out"})
             self.state = "opted_out"  # never message again, even if the write failed
             return self._say("opted_out") if ok else []
         if self.state == "handoff": return []
+        asked = re.search(SWITCH, text, re.I)
+        if asked and self.state != "closed":
+            name = re.search(r"english|hindi|hinglish|tamil", asked.group(0), re.I).group(0).lower()
+            self.lang, self.locked = {"english": "en", "hindi": "hi", "hinglish": "hinglish", "tamil": "ta"}[name], True
+            if not any(has(p, text) for _, p in DAYS + SLOTS):
+                if self.state == "confirm": return self._propose(self.pending)
+                return self._say("start_" + self.reason)
         if self.state == "closed": return self._say("already_closed")
         if has(ABUSE, text):
             self.state = "closed"
@@ -95,6 +107,8 @@ class Agent:
         return self._fallback(text)
 
     def _fallback(self, text):
+        if self.order and has(ORDER, text): return self._say("order", **self.order)
+        if has(WHEN, text): return self._say("when")
         return self._say("redirect")
 
     def _do(self, action):

@@ -10,7 +10,7 @@ from app.tms import IST, TMSClient, TMSError
 class OptedOut(Exception):
     pass
 
-FIELDS = ("state", "pending", "address", "day", "slot", "reminded", "lang", "events")
+FIELDS = ("state", "pending", "address", "day", "slot", "reminded", "lang", "events", "locked")
 
 class Service:
     def __init__(self, db_path, secret, tms_factory, today=lambda: dt.datetime.now(IST).date()):
@@ -66,7 +66,7 @@ class Service:
             # Response shape is unconfirmed: check with scripts/smoke.py.
             return body.get("serviceable", True) is not False
 
-        return Agent(info["reason"], info["city"], self.today(), execute, serviceable, info["lang"])
+        return Agent(info["reason"], info["city"], self.today(), execute, serviceable, info["lang"], info.get("order"))
 
     def _save(self, cid, agent, info):
         data = {f: getattr(agent, f) for f in FIELDS}
@@ -106,6 +106,8 @@ class Service:
             info["phone"] = hmac.new(self.secret, phone.encode(), hashlib.sha256).hexdigest()
             if self.q("SELECT 1 FROM optouts WHERE phone=?", info["phone"]):
                 raise OptedOut(awb)
+        info["order"] = {"awb": awb, "brand": found.get("brand", "-"), "amount": found.get("cod_amount", "-"),
+                         "items": ", ".join(f"{i.get('qty', 1)} x {i.get('name', 'item')}" for i in found.get("items", [])) or "-"}
         cid = uuid.uuid4().hex
         self.q("INSERT INTO conversations(id,awb,ndr_id,key_enc) VALUES(?,?,?,?)",
                cid, awb, found["ndr_id"], self.fernet.encrypt(api_key.encode()))
