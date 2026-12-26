@@ -23,14 +23,14 @@ uvicorn app.main:create_app --factory
 ## Feature status
 | Feature | Status |
 |---|---|
-| TMS client: retries, rate limit, pagination, idempotency | Built, tested against a fake TMS only |
+| TMS client: retries, rate limit, pagination, idempotency | Built; failure cases tested against a fake TMS, re-attempt verified on the sandbox |
 | Agent in English, Hinglish, Hindi, Tamil | Rule-based; weak on new phrasings |
 | Confirmation, pincode check, reminder, refusal, abuse, STOP | Built |
 | Ops console, takeover, metrics, timeline | Built |
 | PII | No LLM is used, so no customer data goes to an AI service |
 | LLM, per-brand settings, voice calls | Not built |
 
-**Not yet verified:** the real TMS sandbox. Creating a sandbox key returned `500 INTERNAL` repeatedly on 26 Dec, so some response formats are assumptions (see `scripts/smoke.py`).
+**Sandbox check (27 Dec):** reading NDRs, shipments and pincodes works, and the deployed app booked a re-attempt end to end. Address change, prepaid, RTO and opt-out writes are not yet verified on the sandbox.
 
 ## Evaluation
 `python -m eval.run sample_conversations.jsonl` scored 300/300. This overstates real accuracy: the samples are templated and the rules were written after reading them. New phrasings such as "send it after 2 days" or Tamil in Latin letters are not understood.

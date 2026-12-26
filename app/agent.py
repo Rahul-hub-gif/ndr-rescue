@@ -10,7 +10,7 @@ STOP = r"^\W*stop\W*$|\bstop (bhejna|messag|msg|send|texting)|unsubscribe|(messa
 ABUSE = r"useless|idiot|stupid|go to hell|worst company|bekaar|pagal|dimaag mat|बेकार|பயனற்ற"
 MONEY = r"discount|refund|cashback|free delivery|छूट|रिफंड|தள்ளுபடி"
 PREPAID = r"online|upi|payment link|prepaid|ऑनलाइन|ஆன்லைன"
-RTO = r"don'?t want|do not want|never ordered|didn'?t order|cancel|return|nahi chahiye|wapas|order hi nahi|नहीं चाहिए|नहीं किया|रद्द|वापस|வேண்டாம்|ரத்து|ஆர்டர் செய்யவில்லை|திருப்பி"
+RTO = r"(don'?t|do not) (want|need)(?! to| a call| you)|no need(?! to)|not (needed|required)|no longer (need|want)|zaroorat nahi|रूरत नहीं|தேவையில்லை|never ordered|didn'?t order|cancel|return|nahi chahiye|wapas|order hi nahi|नहीं चाहिए|नहीं किया|रद्द|वापस|வேண்டாம்|ரத்து|ஆர்டர் செய்யவில்லை|திருப்பி"
 KEEP = r"(don'?t|do not) (cancel|return)( it| this)?|(cancel|return|wapas) (mat|na) (karo|karna|bhejo)|रद्द (मत|न) करें|रद्द मत कीजिए|ரத்து செய்யாதீர்கள்"
 YES = r"\b(yes|yeah|correct|confirm|ok|okay|haan|han|sahi|theek)\b|हाँ|हां|सही|ஆம்|சரி"
 NO = r"\b(no|nope|wrong|nahi|galat)\b|नहीं|गलत|இல்லை|தவறு"
@@ -49,7 +49,7 @@ class Agent:
         return [say(key, self.lang, **kw)]
 
     def start(self):
-        return self._say("start_" + self.reason)
+        return [self._say("start_" + self.reason)[0] + " " + say("stop_hint", self.lang)]
 
     def remind(self):
         if self.state in ("closed", "opted_out", "handoff"): return []
@@ -62,6 +62,7 @@ class Agent:
 
     def handle(self, text):
         if self.state == "opted_out": return []
+        text = text.replace("\u2019", "'")  # phones type a curly apostrophe
         self.lang = detect_language(text) or self.lang
         if has(STOP, text):
             ok = self._do({"action": "opt_out"})
