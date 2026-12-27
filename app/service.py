@@ -48,6 +48,11 @@ class Service:
                 if kind == "reattempt":
                     tms.reattempt(awb, ndr_id, action["date"], action["slot"])
                 elif kind == "address_update":
+                    try:  # keep the previous address for ops; never block the update
+                        before = tms.shipment(awb)["address"]
+                        self.log(cid, "old_address", ", ".join(str(v) for v in before.values() if v))
+                    except Exception as e:
+                        self.log(cid, "old_address", "could not be read: " + type(e).__name__)
                     tms.update_address(awb, ndr_id, action["line1"], action["landmark"],
                                        action["city"], action["pincode"])
                 elif kind == "prepaid": tms.set_prepaid(awb, ndr_id)

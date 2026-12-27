@@ -24,14 +24,14 @@ uvicorn app.main:create_app --factory
 | Feature | Status |
 |---|---|
 | TMS client: retries, rate limit, pagination, idempotency | Built; failure cases tested against a fake TMS, re-attempt verified on the sandbox |
-| Agent in English, Hinglish, Hindi, Tamil | Rules first, Gemini fallback |
+| Agent in English, Hinglish, Hindi, Tamil | Gemini first, rule backup |
 | Confirmation, pincode check, reminder, refusal, abuse, STOP | Built |
 | Ops console, takeover, metrics, timeline | Built |
-| AI fallback | Gemini classifies messages the rules cannot; code still decides and confirms |
+| AI fallback | Gemini reads messages first and classifies them; code still decides and confirms. Rules are the backup |
 | PII | Messages that look like they hold an address or name are not sent to the AI; long numbers are masked. This is pattern-based, not a guarantee |
 | Per-brand settings, voice calls | Not built |
 
-**Sandbox check (27 Dec):** reading NDRs, shipments and pincodes works, and the deployed app booked a re-attempt end to end. Address change, prepaid, RTO and opt-out writes are not yet verified on the sandbox.
+**Sandbox check (27 Dec):** reading NDRs, shipments and pincodes works, and the deployed app booked a re-attempt end to end. Address change, prepaid (PREPAID_PENDING), RTO and opt-out were also verified on the live app. An address change does not book a new visit.
 
 ## Evaluation
 `python -m eval.run sample_conversations.jsonl` scored 300/300. This overstates real accuracy: the samples are templated and the rules were written after reading them. Before the AI fallback, phrasings such as "send it after 2 days" or Tamil in Latin letters were not understood. The 300 samples were scored with rules only.

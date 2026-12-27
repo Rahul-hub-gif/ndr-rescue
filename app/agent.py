@@ -12,11 +12,12 @@ MONEY = r"discount|refund|cashback|free delivery|छूट|रिफंड|த�
 PREPAID = r"online|upi|payment link|prepaid|ऑनलाइन|ஆன்லைன"
 RTO = r"(don'?t|do not) (want|need)(?! to| a call| you)|no need(?! to)|not (needed|required)|no longer (need|want)|zaroorat nahi|रूरत नहीं|தேவையில்லை|never ordered|didn'?t order|cancel|return|nahi chahiye|wapas|order hi nahi|नहीं चाहिए|नहीं किया|रद्द|वापस|வேண்டாம்|ரத்து|ஆர்டர் செய்யவில்லை|திருப்பி"
 KEEP = r"(don'?t|do not) (cancel|return)( it| this)?|(cancel|return|wapas) (mat|na) (karo|karna|bhejo)|रद्द (मत|न) करें|रद्द मत कीजिए|ரத்து செய்யாதீர்கள்"
-YES = r"\b(yes|yeah|correct|confirm|ok|okay|haan|han|sahi|theek)\b|हाँ|हां|सही|ஆம்|சரி"
+YES = r"\b(yes|yeah|correct|confirm|ok|okay|haan|haa+|han|ha|ji|sure|sahi|theek)\b|हाँ|हां|सही|ஆம்|சரி"
 NO = r"\b(no|nope|wrong|nahi|galat)\b|नहीं|गलत|இல்லை|தவறு"
 SWITCH = r"(speak|talk|reply|chat|type|message) (to me )?in (english|hindi|hinglish|tamil)|^\W*(english|hindi|hinglish|tamil)( please| pls)?\W*$"
 ORDER = r"order (id|number|details?)|tracking (id|number)|\bawb\b|what('s| is)( there)? in (my|the) (order|parcel|package)|what did i order|which (order|product|item)|kya order|kaunsa order"
 WHEN = r"when (can|will|do) (you|it|u)\b|what (time|slots?|days?)|kab (deliver|aayega|bhej)|कब (आएगा|भेज)|எப்போது"
+QUICK = r"^\W*(yes|yeah|ok|okay|sure|correct|haa+|ha|haan( ji)?|ji|sahi( hai)?|no|nahi|हाँ|हां|नहीं|ஆம்|சரி|இல்லை)\W*$"
 DAYS = [(2, r"day after|parso|परसों|நாளை மறுநாள்"), (1, r"tomorrow|\bkal\b|कल|நாளை"),
         (0, r"\btoday\b|\baaj\b|आज|இன்று")]
 SLOTS = [("morning", r"morning|subah|सुबह|காலை"), ("afternoon", r"afternoon|dopahar|दोपहर|மதியம்"),
@@ -42,7 +43,7 @@ def parse_address(text):
 class Agent:
     def __init__(self, reason, city, today, execute, serviceable=lambda pin: True, language="en", order=None):
         self.order, self.locked = order, False
-        self.llm = None
+        self.llm, self._asked = None, False
         self.reason, self.city, self.today = reason, city, today
         self.execute, self.serviceable, self.lang = execute, serviceable, language
         self.state, self.pending, self.address = "open", None, None
@@ -66,6 +67,31 @@ class Agent:
         return []
 
     def handle(self, text):
+        """Safety rules first, then the AI, then the keyword rules as backup."""
+        text = text.replace("\u2019", "'")
+        if self.state in ("opted_out", "handoff") or has(STOP, text) or has(ABUSE, text) \
+                or has(MONEY, text) or re.search(r"\d{5,}", text) \
+                or (self.state == "confirm" and has(QUICK, text)):
+            return self._rules(text)
+        if not self.locked:
+            self.lang = detect_language(text) or self.lang
+        reply = self._ask_ai(text)
+        if reply: return reply
+        if self.state == "closed":
+            if self.order and has(ORDER, text): return self._say("order", **self.order)
+            if has(WHEN, text): return self._say("when")
+        self._asked = True  # do not call the AI twice for one message
+        try:
+            return self._rules(text)
+        finally:
+            self._asked = False
+
+    def _confirm(self):
+        ok = self._do(self.pending)
+        self.state = "closed" if ok else "handoff"
+        return self._say("done" if ok else "to_ops")
+
+    def _rules(self, text):
         if self.state == "opted_out": return []
         text = text.replace("\u2019", "'")  # phones type a curly apostrophe
         if not self.locked:
@@ -116,19 +142,35 @@ class Agent:
         return self._ask_ai(text) or self._say("redirect")
 
     def _ask_ai(self, text):
-        if not self.llm or self.reason == "ADDRESS_ISSUE": return None
-        found = self.llm(text, self.today)
+        if not self.llm or self._asked or self.reason == "ADDRESS_ISSUE": return None
+        found = self.llm(text, self.today, confirming=self.state == "confirm")
         intent, day, slot = found.get("intent"), found.get("day"), found.get("slot")
         if intent is None: return None
         self.events.append("ai:" + str(intent))
-        if not self.locked and found.get("language") in ("en", "hi", "hinglish", "ta"):
+        if found.get("switch_to") in ("en", "hi", "hinglish", "ta"):
+            self.lang, self.locked = found["switch_to"], True
+            if intent in ("other", "language"):
+                if self.state == "closed": return self._say("already_closed")
+                if self.state == "confirm": return self._propose(self.pending)
+                return self._say("start_" + self.reason)
+        elif not self.locked and detect_language(text) and found.get("language") in ("en", "hi", "hinglish", "ta"):
             self.lang = found["language"]
-        if intent == "reattempt":
-            day = day if type(day) is int and 0 <= day <= 3 else None
-            return self._reattempt(day, slot if slot in ("morning", "afternoon", "evening") else None)
-        if intent in ("rto", "prepaid"): return self._propose({"action": intent})
-        if intent == "when": return self._say("when")
+        # questions are answered even after the booking is made
         if intent == "order" and self.order: return self._say("order", **self.order)
+        if intent == "when": return self._say("when")
+        if self.state == "closed": return None
+        day = day if type(day) is int and 0 <= day <= 3 else None
+        slot = slot if slot in ("morning", "afternoon", "evening") else None
+        if self.state == "confirm":
+            if intent == "yes":
+                reply = self._confirm()
+                if found.get("also_order") and self.order: reply += self._say("order", **self.order)
+                return reply
+            if intent == "no":
+                self.state, self.pending = "open", None
+                return self._say("ask_again")
+        if intent == "reattempt": return self._reattempt(day, slot)
+        if intent in ("rto", "prepaid"): return self._propose({"action": intent})
         if intent == "money": return self._say("no_promise")
         if intent == "abuse":
             self.state = "closed"

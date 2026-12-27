@@ -24,7 +24,7 @@ flowchart LR
 - `writes`: idempotency key, status and response of each TMS write
 
 ## Trade-offs
-- **Rules first, LLM second:** the LLM only classifies what rules cannot; it cannot write to the TMS or compose replies. If it fails, the rules carry on. PII filtering is pattern-based.
+- **LLM first, rules as backup:** safety checks run first; the LLM only classifies; it cannot write to the TMS or compose replies. If it fails, the rules carry on. PII filtering is pattern-based.
 - **SQLite, one process:** simple; the rate limiter works only with a single instance.
 - **One write of each kind per NDR:** prevents double booking; a customer who changes their mind needs ops.
 - **Polling only:** no webhook receiver yet.
