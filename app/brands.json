@@ -1,0 +1,47 @@
+{
+  "default": {
+    "tone": "neutral",
+    "actions": [
+      "reattempt",
+      "address_update",
+      "prepaid",
+      "rto"
+    ],
+    "languages": [
+      "en",
+      "hinglish",
+      "hi",
+      "ta"
+    ]
+  },
+  "Plum": {
+    "tone": "friendly",
+    "actions": [
+      "reattempt",
+      "address_update",
+      "prepaid",
+      "rto"
+    ],
+    "languages": [
+      "en",
+      "hinglish",
+      "hi",
+      "ta"
+    ]
+  },
+  "Wakefit": {
+    "tone": "neutral",
+    "actions": [
+      "reattempt",
+      "address_update",
+      "prepaid",
+      "rto"
+    ],
+    "languages": [
+      "en",
+      "hinglish",
+      "hi",
+      "ta"
+    ]
+  }
+}

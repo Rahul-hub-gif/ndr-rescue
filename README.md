@@ -28,8 +28,9 @@ uvicorn app.main:create_app --factory
 | Confirmation, pincode check, reminder, refusal, abuse, STOP | Built |
 | Ops console, takeover, metrics, timeline | Built |
 | AI fallback | Gemini reads messages first and classifies them; code still decides and confirms. Rules are the backup |
-| PII | Messages that look like they hold an address or name are not sent to the AI; long numbers are masked. This is pattern-based, not a guarantee |
-| Per-brand settings, voice calls | Not built |
+| PII | Messages that look like they hold an address or name are not sent to the AI; long numbers are masked; the customer's own name and address are removed before AI calls, and phone numbers are masked in stored chats. This is pattern-based, not a guarantee |
+| Per-brand tone, allowed actions, languages (`app/brands.json`) | Built |
+| Voice calls | Not built |
 
 **Sandbox check (27 Dec):** reading NDRs, shipments and pincodes works, and the deployed app booked a re-attempt end to end. Address change, prepaid (PREPAID_PENDING), RTO and opt-out were also verified on the live app. An address change does not book a new visit.
 

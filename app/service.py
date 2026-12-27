@@ -4,6 +4,9 @@ import base64, hashlib, hmac, json, statistics, sqlite3, threading, time, uuid
 from collections import defaultdict
 from cryptography.fernet import Fernet
 from app.llm import understand
+import pathlib, re
+BRANDS = json.loads(pathlib.Path(__file__).with_name("brands.json").read_text())
+PHONE = r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)"
 from app.agent import Agent, STOP, has
 from app.replies import LANGS
 from app.tms import IST, TMSClient, TMSError
@@ -73,7 +76,15 @@ class Service:
             return body.get("serviceable", True) is not False
 
         agent = Agent(info["reason"], info["city"], self.today(), execute, serviceable, info["lang"], info.get("order"))
-        agent.llm = understand
+        hidden = json.loads(self.fernet.decrypt(info["private"].encode())) if info.get("private") else []
+
+        def safe_understand(text, today, **kw):
+            for value in hidden:  # this customer's name and address never reach the AI
+                text = re.sub(re.escape(value), "[PRIVATE]", text, flags=re.I)
+            return understand(text, today, **kw)
+
+        agent.llm = safe_understand
+        agent.config = BRANDS.get(info.get("order", {}).get("brand"), BRANDS["default"])
         return agent
 
     def _save(self, cid, agent, info):
@@ -116,6 +127,9 @@ class Service:
                 raise OptedOut(awb)
         info["order"] = {"awb": awb, "brand": found.get("brand", "-"), "amount": found.get("cod_amount", "-"),
                          "items": ", ".join(f"{i.get('qty', 1)} x {i.get('name', 'item')}" for i in found.get("items", [])) or "-"}
+        name = found.get("customer", {}).get("name") or ""
+        hidden = [v for v in name.split() + [found.get("address", {}).get("line1")] if v and len(v) > 2]
+        info["private"] = self.fernet.encrypt(json.dumps(hidden).encode()).decode()
         cid = uuid.uuid4().hex
         self.q("INSERT INTO conversations(id,awb,ndr_id,key_enc) VALUES(?,?,?,?)",
                cid, awb, found["ndr_id"], self.fernet.encrypt(api_key.encode()))
@@ -129,7 +143,7 @@ class Service:
     def receive(self, cid, text):
         with self.locks[cid]:
             agent, info = self._load(cid)
-            self.log(cid, "customer", text)
+            self.log(cid, "customer", re.sub(PHONE, "[phone]", text))
             taken = self.q("SELECT takeover FROM conversations WHERE id=?", cid)[0][0]
             # During takeover the agent stays silent, but STOP must still work.
             replies = [] if taken and not has(STOP, text) else agent.handle(text)

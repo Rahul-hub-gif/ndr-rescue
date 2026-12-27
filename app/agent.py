@@ -44,6 +44,7 @@ class Agent:
     def __init__(self, reason, city, today, execute, serviceable=lambda pin: True, language="en", order=None):
         self.order, self.locked = order, False
         self.llm, self._asked = None, False
+        self.config = {}
         self.reason, self.city, self.today = reason, city, today
         self.execute, self.serviceable, self.lang = execute, serviceable, language
         self.state, self.pending, self.address = "open", None, None
@@ -52,10 +53,14 @@ class Agent:
 
     def _say(self, key, **kw):
         self.events.append(key)
+        allowed = self.config.get("languages")
+        if allowed and self.lang not in allowed: self.lang = allowed[0]
         return [say(key, self.lang, **kw)]
 
     def start(self):
-        return [self._say("start_" + self.reason)[0] + " " + say("stop_hint", self.lang)]
+        first = self._say("start_" + self.reason)[0] + " " + say("stop_hint", self.lang)
+        hello = {"en": "Hi! ", "hinglish": "Namaste! ", "hi": "नमस्ते! ", "ta": "வணக்கம்! "}
+        return [(hello[self.lang] if self.config.get("tone") == "friendly" else "") + first]
 
     def remind(self):
         if self.state in ("closed", "opted_out", "handoff"): return []
@@ -186,6 +191,9 @@ class Agent:
             return False
 
     def _propose(self, action):
+        if action["action"] not in self.config.get("actions", [action["action"]]):
+            self.state = "handoff"  # this brand does not allow it: a human decides
+            return self._say("to_ops")
         self.pending, self.state = action, "confirm"
         if action["action"] == "reattempt":
             return self._say("confirm_reattempt", date=action["date"].strftime("%d-%m"), slot=action["slot"])
