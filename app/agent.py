@@ -76,6 +76,10 @@ class Agent:
     def handle(self, text):
         """Safety rules first, then the AI, then the keyword rules as backup."""
         text = text.replace("\u2019", "'")
+        # A polite close with nothing booked can be reopened. STOP never can.
+        if self.state == "closed" and "polite_close" in self.events \
+                and not {"done", "address_saved"} & set(self.events):
+            self.state, self.pending = "open", None
         answer = self._refused_answer(text)
         if answer: return answer
         if self.state in ("opted_out", "handoff") or has(STOP, text) or has(ABUSE, text) \
