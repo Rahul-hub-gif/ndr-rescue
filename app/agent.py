@@ -154,7 +154,7 @@ class Agent:
                 if self.state == "confirm": return self._propose(self.pending)
                 return self._say("start_" + self.reason)
         elif not self.locked and detect_language(text) and found.get("language") in ("en", "hi", "hinglish", "ta"):
-            self.lang = found["language"]
+            self.lang = "hinglish" if detect_language(text) == "hinglish" else found["language"]
         # questions are answered even after the booking is made
         if intent == "order" and self.order: return self._say("order", **self.order)
         if intent == "when": return self._say("when")
