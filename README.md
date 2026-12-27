@@ -32,7 +32,7 @@ uvicorn app.main:create_app --factory
 | Per-brand tone, allowed actions, languages (`app/brands.json`) | Built |
 | Voice calls | Not built |
 
-**Sandbox check (27 Dec):** reading NDRs, shipments and pincodes works, and the deployed app booked a re-attempt end to end. Address change, prepaid (PREPAID_PENDING), RTO and opt-out were also verified on the live app. An address change does not book a new visit.
+**Sandbox check (27 Dec):** reading NDRs, shipments and pincodes works, and the deployed app booked a re-attempt end to end. Address change, prepaid (PREPAID_PENDING), RTO and opt-out were also verified on the live app. After an address change the agent asks for a delivery slot and books it.
 
 ## Evaluation
 `python -m eval.run sample_conversations.jsonl` scored 300/300. This overstates real accuracy: the samples are templated and the rules were written after reading them. Before the AI fallback, phrasings such as "send it after 2 days" or Tamil in Latin letters were not understood. The 300 samples were scored with rules only.

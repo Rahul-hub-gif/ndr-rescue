@@ -5,6 +5,7 @@ flowchart LR
   TMS -->|poll| Service
   Customer[Web chat] <--> Service
   Service --> Agent
+  Agent -->|filtered text| Gemini
   Service -->|idempotent writes| TMS
   Ops[Ops console] <--> Service
   Service --> DB[(SQLite)]

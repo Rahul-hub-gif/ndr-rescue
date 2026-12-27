@@ -34,7 +34,7 @@ Voice calls, real WhatsApp, refunds or discounts, per-brand settings.
 | Lost response causes a double booking | Same idempotency key on retry |
 | Customer is misunderstood | Confirm before writing; ops takeover |
 | TMS outage | Retries with backoff; never report success without it |
-| Personal data exposure | No LLM; phone numbers stored only as keyed hashes for opt-out |
+| Personal data exposure | Name and address filtered before Gemini calls (pattern-based, not a guarantee); phones masked in chats; opt-outs stored as keyed hashes |
 | Sandbox behaves differently from assumptions | Smoke script once a key is available |
 | Free hosting loses data | Move to paid hosting with a disk before a pilot |
 
