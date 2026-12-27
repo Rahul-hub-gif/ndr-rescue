@@ -12,12 +12,13 @@ MONEY = r"discount|refund|cashback|free delivery|छूट|रिफंड|த�
 PREPAID = r"online|upi|payment link|prepaid|ऑनलाइन|ஆன்லைன"
 RTO = r"(don'?t|do not) (want|need)(?! to| a call| you)|no need(?! to)|not (needed|required)|no longer (need|want)|zaroorat nahi|रूरत नहीं|தேவையில்லை|never ordered|didn'?t order|cancel|return|nahi chahiye|wapas|order hi nahi|नहीं चाहिए|नहीं किया|रद्द|वापस|வேண்டாம்|ரத்து|ஆர்டர் செய்யவில்லை|திருப்பி"
 KEEP = r"(don'?t|do not) (cancel|return)( it| this)?|(cancel|return|wapas) (mat|na) (karo|karna|bhejo)|रद्द (मत|न) करें|रद्द मत कीजिए|ரத்து செய்யாதீர்கள்"
-YES = r"\b(yes|yeah|correct|confirm|ok|okay|haan|haa+|han|ha|ji|sure|sahi|theek)\b|हाँ|हां|सही|ஆம்|சரி"
+YES = r"\b(yes|yeah|correct|confirm|ok|okay|haan|haa+|han|ha|ji|sure|ye|yep|yup|ya|sahi|theek)\b|हाँ|हां|सही|ஆம்|சரி"
 NO = r"\b(no|nope|wrong|nahi|galat)\b|नहीं|गलत|இல்லை|தவறு"
 SWITCH = r"(speak|talk|reply|chat|type|message) (to me )?in (english|hindi|hinglish|tamil)|^\W*(english|hindi|hinglish|tamil)( please| pls)?\W*$"
 ORDER = r"order (id|number|details?)|tracking (id|number)|\bawb\b|what('s| is)( there)? in (my|the) (order|parcel|package)|what did i order|which (order|product|item)|kya order|kaunsa order"
 WHEN = r"when (can|will|do) (you|it|u)\b|what (time|slots?|days?)|kab (deliver|aayega|bhej)|कब (आएगा|भेज)|எப்போது"
-QUICK = r"^\W*(yes|yeah|ok|okay|sure|correct|haa+|ha|haan( ji)?|ji|sahi( hai)?|no|nahi|हाँ|हां|नहीं|ஆம்|சரி|இல்லை)\W*$"
+QUICK = r"^\W*(yes|yeah|ok|okay|sure|correct|ye|yep|yup|ya|haa+|ha|haan( ji)?|ji|sahi( hai)?|no|nahi|हाँ|हां|नहीं|ஆம்|சரி|இல்லை)\W*$"
+ADDRESSY = r"address|\bh\.?no\b|\b(house|flat|plot|road|street|nagar|colony|sector|apartment)\b|deliver (at|to) |पता|मकान|முகவரி|வீடு"
 DAYS = [(2, r"day after|parso|परसों|நாளை மறுநாள்"), (1, r"tomorrow|\bkal\b|कल|நாளை"),
         (0, r"\btoday\b|\baaj\b|आज|இன்று")]
 SLOTS = [("morning", r"morning|subah|सुबह|காலை"), ("afternoon", r"afternoon|dopahar|दोपहर|மதியம்"),
@@ -74,6 +75,8 @@ class Agent:
     def handle(self, text):
         """Safety rules first, then the AI, then the keyword rules as backup."""
         text = text.replace("\u2019", "'")
+        answer = self._refused_answer(text)
+        if answer: return answer
         if self.state in ("opted_out", "handoff") or has(STOP, text) or has(ABUSE, text) \
                 or has(MONEY, text) or re.search(r"\d{5,}", text) \
                 or (self.state == "confirm" and has(QUICK, text)):
@@ -90,6 +93,16 @@ class Agent:
             return self._rules(text)
         finally:
             self._asked = False
+
+    def _refused_answer(self, text):
+        """Answer to "Do you still want it?"."""
+        if self.reason != "CUSTOMER_REFUSED" or self.state != "open": return None
+        if re.match(r"^\W*(yes|yeah|ye|yep|yup|ya|ok|okay|sure|haa+|ha|haan( ji)?|ji|हाँ|हां|ஆம்)( i (still )?want it)?\W*$", text, re.I):
+            self.lang = detect_language(text) if detect_language(text) and not self.locked else self.lang
+            return self._say("ask_day")
+        if re.match(r"^\W*(no|nope|nahi|नहीं|இல்லை)\W*$", text, re.I):
+            return self._propose({"action": "rto"})
+        return None
 
     def _confirm(self):
         ok = self._do(self.pending)
@@ -144,7 +157,11 @@ class Agent:
     def _fallback(self, text):
         if self.order and has(ORDER, text): return self._say("order", **self.order)
         if has(WHEN, text): return self._say("when")
-        return self._ask_ai(text) or self._say("redirect")
+        reply = self._ask_ai(text)
+        if reply: return reply
+        if has(ADDRESSY, text): return self._say("ask_address")  # no pincode yet
+        if self.state == "confirm": return self._propose(self.pending)  # ask again
+        return self._say("redirect")
 
     def _ask_ai(self, text):
         if not self.llm or self._asked or self.reason == "ADDRESS_ISSUE": return None
@@ -224,5 +241,8 @@ class Agent:
             self.state, self.pending = "open", None
             return self._say("bad_pincode")
         if not line1 or not has(r"\d", line1): return self._say("ask_address")
-        return self._propose({"action": "address_update", "line1": line1, "landmark": landmark,
-                              "city": self.city, "pincode": pin})
+        reply = self._propose({"action": "address_update", "line1": line1, "landmark": landmark,
+                               "city": self.city, "pincode": pin})
+        if not landmark and self.state == "confirm":  # asked for, but not forced
+            reply = [reply[0] + " " + say("add_landmark", self.lang)]
+        return reply

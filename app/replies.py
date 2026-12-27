@@ -25,7 +25,8 @@ TEXT = {
     'ask_slot': ['Morning, afternoon or evening?', 'Subah, dopahar ya shaam?', 'सुबह, दोपहर या शाम?', 'காலை, மதியம் அல்லது மாலை?'],
     'no_sunday': ['We do not deliver on Sunday. Which other day?', 'Sunday ko delivery nahi hoti. Kaunsa aur din?', 'रविवार को डिलीवरी नहीं होती। कौन सा और दिन?', 'ஞாயிறு டெலிவரி இல்லை. வேறு எந்த நாள்?'],
     'bad_pincode': ['That pincode does not work. Please send the correct 6-digit pincode.', 'Yeh pincode sahi nahi hai. Sahi 6 digit pincode bhejiye.', 'यह पिनकोड सही नहीं है। सही 6 अंकों का पिनकोड भेजिए।', 'இந்த பின்கோடு சரியில்லை. சரியான 6 இலக்க பின்கோடு அனுப்புங்கள்.'],
-    'ask_address': ['Please send the full address with house number and pincode.', 'House number aur pincode ke saath poora address bhejiye.', 'मकान नंबर और पिनकोड के साथ पूरा पता भेजिए।', 'வீட்டு எண், பின்கோடுடன் முழு முகவரி அனுப்புங்கள்.'],
+    'ask_address': ["Please send: house/flat number, area, landmark, 6-digit pincode. Example: Flat 12, Rose Apartments, near City Mall, 400065", "Poora address bhejiye: house/flat number, area, landmark, 6 digit pincode. Jaise: Flat 12, Rose Apartments, near City Mall, 400065", "पूरा पता भेजिए: मकान नंबर, इलाका, लैंडमार्क, 6 अंकों का पिनकोड। जैसे: Flat 12, Rose Apartments, near City Mall, 400065", "முழு முகவரி அனுப்புங்கள்: வீட்டு எண், பகுதி, அடையாளம், 6 இலக்க பின்கோடு. உதாரணம்: Flat 12, Rose Apartments, near City Mall, 400065"],
+    'add_landmark': ["(You can also send a landmark.)", "(Landmark bhi bhej sakte hain.)", "(आप लैंडमार्क भी भेज सकते हैं।)", "(அடையாளத்தையும் அனுப்பலாம்.)"],
 }
 
 def say(key, lang, **kw):

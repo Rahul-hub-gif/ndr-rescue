@@ -2,7 +2,7 @@
 import json, logging, os, re
 import httpx
 
-PRIVATE = r"\b(flat|house|plot|door|road|street|lane|nagar|colony|sector|apartment|society|block|floor|near|landmark|address|my name|paas|gali|makan|pata)\b|मकान|गली|पता|के पास|முகவரி|தெரு|வீடு|அருகில்|\S+@\S+"
+PRIVATE = r"\b(h\.?no|flat|house|plot|door|road|street|lane|nagar|colony|sector|apartment|society|block|floor|near|landmark|address|my name|paas|gali|makan|pata)\b|मकान|गली|पता|के पास|முகவரி|தெரு|வீடு|அருகில்|\S+@\S+"
 
 CONFIRM = "The bot just asked the customer to confirm a change with yes or no."
 
