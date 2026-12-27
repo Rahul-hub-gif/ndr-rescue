@@ -46,6 +46,7 @@ class Agent:
         self.order, self.locked = order, False
         self.llm, self._asked = None, False
         self.config = {}
+        self.saved = False
         self.reason, self.city, self.today = reason, city, today
         self.execute, self.serviceable, self.lang = execute, serviceable, language
         self.state, self.pending, self.address = "open", None, None
@@ -106,6 +107,11 @@ class Agent:
 
     def _confirm(self):
         ok = self._do(self.pending)
+        allowed = self.config.get("actions", ["reattempt"])
+        if ok and self.pending["action"] == "address_update" and "reattempt" in allowed:
+            # keep the chat open so the parcel also gets a new delivery slot
+            self.state, self.pending, self.day, self.slot, self.saved = "open", None, None, None, True
+            return self._say("address_saved")
         self.state = "closed" if ok else "handoff"
         return self._say("done" if ok else "to_ops")
 
@@ -149,9 +155,7 @@ class Agent:
                 self.state, self.pending = "open", None
                 return self._say("ask_again")
             if has(YES, text):
-                ok = self._do(self.pending)
-                self.state = "closed" if ok else "handoff"
-                return self._say("done" if ok else "to_ops")
+                return self._confirm()
         return self._fallback(text)
 
     def _fallback(self, text):
@@ -164,7 +168,7 @@ class Agent:
         return self._say("redirect")
 
     def _ask_ai(self, text):
-        if not self.llm or self._asked or self.reason == "ADDRESS_ISSUE": return None
+        if not self.llm or self._asked or (self.reason == "ADDRESS_ISSUE" and not self.saved): return None
         found = self.llm(text, self.today, confirming=self.state == "confirm")
         intent, day, slot = found.get("intent"), found.get("day"), found.get("slot")
         if intent is None: return None

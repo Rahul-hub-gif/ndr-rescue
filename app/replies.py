@@ -1,5 +1,6 @@
 LANGS = ["en", "hinglish", "hi", "ta"]
 TEXT = {
+    'address_saved': ["Address saved. Which day and time (morning, afternoon or evening) should we deliver?", "Address save ho gaya. Kis din aur kab (subah, dopahar, shaam) bhejein?", "पता सेव हो गया। किस दिन और कब (सुबह, दोपहर, शाम) भेजें?", "முகவரி சேமிக்கப்பட்டது. எந்த நாள், எந்த நேரம் (காலை, மதியம், மாலை) அனுப்பலாம்?"],
     "stop_hint": ["(Reply STOP to stop messages.)", "(Message band karne ke liye STOP likhein.)", "(संदेश बंद करने के लिए STOP लिखें।)", "(செய்திகளை நிறுத்த STOP என அனுப்பவும்.)"],
     'start_CUSTOMER_NOT_REACHABLE': ['We could not reach you for your delivery. Which day and time (morning, afternoon or evening) suits you?', 'Delivery ke time aap se contact nahi ho paya. Kis din aur kab (subah, dopahar, shaam) bhejein?', 'डिलीवरी के समय आपसे संपर्क नहीं हो पाया। किस दिन और कब (सुबह, दोपहर, शाम) भेजें?', 'டெலிவரியின் போது உங்களைத் தொடர்பு கொள்ள முடியவில்லை. எந்த நாள், எந்த நேரம் (காலை, மதியம், மாலை) அனுப்பலாம்?'],
     'start_FUTURE_DELIVERY_REQUESTED': ['You asked for delivery later. Which day and time suits you?', 'Aapne baad mein delivery maangi thi. Kis din aur kab bhejein?', 'आपने बाद में डिलीवरी माँगी थी। किस दिन और कब भेजें?', 'பின்னர் டெலிவரி கேட்டீர்கள். எந்த நாள், எந்த நேரம் அனுப்பலாம்?'],

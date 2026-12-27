@@ -14,7 +14,7 @@ from app.tms import IST, TMSClient, TMSError
 class OptedOut(Exception):
     pass
 
-FIELDS = ("state", "pending", "address", "day", "slot", "reminded", "lang", "events", "locked")
+FIELDS = ("state", "pending", "address", "day", "slot", "reminded", "lang", "events", "locked", "saved")
 
 class Service:
     def __init__(self, db_path, secret, tms_factory, today=lambda: dt.datetime.now(IST).date()):
@@ -65,6 +65,8 @@ class Service:
                 self.log(cid, "write_failed", f"{kind}: {type(e).__name__}")
                 raise
             self.log(cid, "write", kind)
+            if kind == "address_update":
+                self.q("UPDATE conversations SET resolved_at=COALESCE(resolved_at,?) WHERE id=?", time.time(), cid)
             self.q("UPDATE conversations SET outcome=? WHERE id=?", kind, cid)
 
         def serviceable(pin):
