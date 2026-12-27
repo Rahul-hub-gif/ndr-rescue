@@ -1,45 +1,76 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ops console</title>
-<style>body{font-family:system-ui,sans-serif;margin:1rem;background:#fff;color:#111}table{border-collapse:collapse;width:100%}
-td,th{border-bottom:1px solid #ddd;padding:.3rem;text-align:left}tbody tr{cursor:pointer}.wrap{overflow-x:auto}
-#m{font-weight:600}select,button,input{padding:.4rem}</style>
-<h2>NDR ops console</h2><p id="m"></p>
-<p><button id="pull">Pull 5 new NDRs</button> <select id="status"><option value="">All statuses</option><option>open</option><option>confirm</option><option>handoff</option><option>closed</option><option>opted_out</option></select>
+<title>NDR Rescue · Ops</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#f3f5f8;color:#17202a}
+header{background:#12263f;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0}main{padding:16px 20px;max-width:1300px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card,.box{background:#fff;border:1px solid #e1e6ec;border-radius:10px}.card{padding:12px}.card b{display:block;font-size:24px}
+button,select,input{font:inherit;padding:8px 12px;border:1px solid #c9d1da;border-radius:8px;background:#fff;color:inherit}
+button{cursor:pointer}button.primary{background:#1565d8;border-color:#1565d8;color:#fff}button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.split{display:grid;grid-template-columns:3fr 2fr;gap:14px}
+.list{overflow:auto;max-height:65vh}table{width:100%;border-collapse:collapse}th,td{padding:9px 10px;text-align:left;border-bottom:1px solid #eef1f4;white-space:nowrap}
+th{position:sticky;top:0;background:#fff;color:#687584}tbody tr{cursor:pointer}tbody tr:hover,tr.on{background:#eaf2fd}
+.tag{padding:2px 8px;border-radius:99px;background:#eef1f4;font-size:12px}.open,.confirm{background:#fff1cc}.closed{background:#d9f2df}.handoff,.opted_out,.human{background:#fde0de}
+#panel{display:flex;flex-direction:column;height:65vh;overflow:hidden}#top{padding:10px 12px;border-bottom:1px solid #eef1f4}
+#who{margin:8px 0 0;padding:8px;border-radius:8px}#msgs{flex:1;overflow:auto;padding:12px;background:#f8f9fb}
+.m{max-width:82%;padding:8px 11px;border-radius:12px;margin:0 0 8px;background:#fff;border:1px solid #e1e6ec;overflow-wrap:anywhere}
+.m.customer{background:#fff}.m.agent{margin-left:auto;background:#e3f0ff}.m.team{margin-left:auto;background:#d9f2df}
+.m small{display:block;color:#687584;font-size:11px}.note{text-align:center;color:#687584;font-size:12px;margin:8px}
+#send{display:flex;gap:8px;padding:10px}#send input{flex:1;min-width:0}
+@media(max-width:850px){.split{grid-template-columns:1fr}}
+</style>
+<header><h1>NDR Rescue · Ops console</h1><button id="pull">Pull 5 new NDRs</button></header>
+<main><div class="cards" id="cards"></div>
+<div class="bar">
+<select id="status"><option value="">All statuses</option><option>open</option><option>confirm</option><option>handoff</option><option>closed</option><option>opted_out</option></select>
 <select id="reason"><option value="">All reasons</option><option>CUSTOMER_NOT_REACHABLE</option><option>FUTURE_DELIVERY_REQUESTED</option><option>ADDRESS_ISSUE</option><option>COD_NOT_READY</option><option>CUSTOMER_REFUSED</option></select>
-<select id="lang"><option value="">All languages</option><option>en</option><option>hinglish</option><option>hi</option><option>ta</option></select></p>
-<div class="wrap"><table><thead><tr><th>AWB<th>Reason<th>Lang<th>Status<th>Outcome<th>Human?</tr></thead><tbody id="rows"></tbody></table></div>
-<div id="d" hidden><h3 id="h"></h3><p><a id="chat" target="_blank">Open customer chat</a> <button id="take">Take over</button> <button id="back">Hand back</button></p>
-<ul id="tl"></ul><input id="t" placeholder="Reply as ops"> <button id="send">Send</button></div>
+<select id="lang"><option value="">All languages</option><option>en</option><option>hinglish</option><option>hi</option><option>ta</option></select></div>
+<div class="split"><div class="box list"><table><thead><tr><th>AWB<th>Reason<th>Lang<th>Status<th>Outcome</tr></thead><tbody id="rows"></tbody></table></div>
+<div class="box" id="panel"><div id="top">Select a shipment to see the conversation.</div><div id="msgs"></div>
+<form id="send" hidden><input id="t" autocomplete="off"><button class="primary" id="go">Send</button></form></div></div></main>
 <script>
-const $ = id => document.getElementById(id);
-let current = null;
-const el = (tag, text) => {const e = document.createElement(tag); e.textContent = text ?? ""; return e};
-async function api(path, options){
-  const r = await fetch("/api/ops/" + path, options);
-  if(!r.ok){alert((await r.json()).detail); throw 0}
-  return r.json();
-}
+const $=id=>document.getElementById(id);let current=null,items=[],seen="";
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??"";if(cls)e.className=cls;return e};
+const nice=s=>(s||"").replaceAll("_"," ").toLowerCase();
+async function api(path,options){const r=await fetch("/api/ops/"+path,options);
+  if(!r.ok){alert((await r.json()).detail);throw 0}return r.json()}
 async function load(){
-  const q = new URLSearchParams({status:$("status").value, reason:$("reason").value, lang:$("lang").value});
-  const data = await api("conversations?" + q);
-  $("m").textContent = Object.entries(data.metrics).map(([k,v]) => k.replaceAll("_"," ") + ": " + (v ?? "-")).join("  |  ");
-  $("rows").replaceChildren(...data.items.map(c => {
-    const tr = el("tr");
-    tr.append(...[c.awb,c.reason,c.lang,c.status,c.outcome,c.takeover?"yes":""].map(v => el("td",v)));
-    tr.onclick = () => open_(c);
-    return tr}));
-  if(current) detail();
+  const q=new URLSearchParams({status:$("status").value,reason:$("reason").value,lang:$("lang").value});
+  const data=await api("conversations?"+q);items=data.items;const m=data.metrics;
+  $("cards").replaceChildren(...[["Contacted",m.contacted],["Replied",m.replied],["Resolved",m.resolved],["Rescued",m.rescued_pct+"%"],["Median minutes",m.median_minutes_to_resolve??"-"]]
+    .map(([k,v])=>{const c=el("div",k,"card");c.prepend(el("b",v));return c}));
+  $("rows").replaceChildren(...items.map(c=>{const tr=el("tr","",c.id===current?"on":"");
+    const status=el("td");status.append(el("span",c.takeover?"with team":nice(c.status),"tag "+(c.takeover?"human":c.status)));
+    tr.append(el("td",c.awb),el("td",nice(c.reason)),el("td",c.lang),status,el("td",nice(c.outcome)));
+    tr.onclick=()=>{current=c.id;seen="";load()};return tr}));
+  if(current)await detail();
 }
 async function detail(){
-  const items = await api("conversations/" + current);
-  $("tl").replaceChildren(...items.map(i => el("li", new Date(i.at*1000).toLocaleString() + " · " + i.kind + ": " + i.text)));
+  const c=items.find(i=>i.id===current);if(!c)return;
+  const log=await api("conversations/"+current),stopped=c.status==="opted_out",mine=!!c.takeover;
+  const link=el("a","Open customer chat");link.href="/chat/"+c.id;link.target="_blank";
+  const btn=el("button",mine?"Hand back to agent":"Take over",mine?"":"primary");btn.disabled=stopped;
+  btn.onclick=()=>post("conversations/"+c.id+"/takeover?on="+!mine);
+  const head=el("div");head.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px";
+  head.append(el("b",c.awb),link,btn);
+  $("top").replaceChildren(head,el("div",stopped?"Customer opted out. Messaging is blocked.":mine?"You are in control. The agent is silent.":"The agent is handling this chat.","tag "+(mine||stopped?"human":"closed")));
+  $("top").lastChild.id="who";$("top").lastChild.style.display="block";
+  $("send").hidden=false;$("t").disabled=$("go").disabled=!mine||stopped;
+  $("t").placeholder=mine&&!stopped?"Type a reply to the customer":"Take over to reply";
+  const key=current+log.length;if(key===seen)return;seen=key;
+  let team=false;
+  $("msgs").replaceChildren(...log.map(i=>{
+    if(i.kind==="ops")team=i.text==="took over";
+    const chat=i.kind==="agent"||i.kind==="customer",by=i.kind==="customer"?"Customer":team?"Team":"Agent";
+    const time=new Date(i.at*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    if(!chat)return el("div",nice(i.kind)+": "+i.text+" · "+time,"note");
+    const b=el("div",i.text,"m "+by.toLowerCase());b.prepend(el("small",by+" · "+time));return b}));
+  $("msgs").scrollTop=$("msgs").scrollHeight;
 }
-function open_(c){current = c.id; $("d").hidden = false; $("h").textContent = c.awb; $("chat").href = "/chat/" + c.id; detail()}
-const post = (path, body) => api(path, {method:"POST", headers:{"Content-Type":"application/json"}, body: body && JSON.stringify(body)}).then(load);
-$("take").onclick = () => post("conversations/" + current + "/takeover?on=true");
-$("back").onclick = () => post("conversations/" + current + "/takeover?on=false");
-$("send").onclick = () => {if($("t").value.trim()) post("conversations/" + current + "/messages", {text:$("t").value}).then(() => $("t").value = "")};
-$("pull").onclick = () => post("pull");
-for(const id of ["status","reason","lang"]) $(id).onchange = load;
-load(); setInterval(load, 5000);
+const post=(path,body)=>api(path,{method:"POST",headers:{"Content-Type":"application/json"},body:body&&JSON.stringify(body)}).then(load);
+$("send").onsubmit=e=>{e.preventDefault();const text=$("t").value.trim();if(text)post("conversations/"+current+"/messages",{text}).then(()=>$("t").value="")};
+$("pull").onclick=async()=>{$("pull").disabled=true;try{await post("pull")}finally{$("pull").disabled=false}};
+for(const id of ["status","reason","lang"])$(id).onchange=load;
+load();setInterval(load,5000);
 </script>

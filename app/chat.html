@@ -1,20 +1,22 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Delivery chat</title>
-<style>body{font-family:system-ui,sans-serif;max-width:30rem;margin:auto;padding:1rem;background:#ece5dd;color:#111}
-p{padding:.5rem .8rem;border-radius:.6rem;background:#fff;width:fit-content;max-width:85%}
-p.customer{background:#dcf8c6;margin-left:auto}form{display:flex;gap:.5rem}input{flex:1;padding:.6rem}</style>
-<div id="log"></div><form id="f"><input id="t" autocomplete="off" placeholder="Type a message"><button>Send</button></form>
+<title>Delivery support</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#efe7de;color:#111;height:100vh;display:flex;flex-direction:column;max-width:34rem;margin:auto}
+header{background:#075e54;color:#fff;padding:14px 16px;font-weight:600}#log{flex:1;overflow:auto;padding:14px}
+p{padding:8px 12px;border-radius:10px;background:#fff;width:fit-content;max-width:85%;margin:0 0 8px;overflow-wrap:anywhere}
+p.customer{background:#dcf8c6;margin-left:auto}form{display:flex;gap:8px;padding:10px;background:#f0f0f0}
+input{flex:1;min-width:0;padding:11px 14px;border:0;border-radius:99px;font:inherit}button{border:0;border-radius:99px;background:#075e54;color:#fff;padding:0 20px;font:inherit}
+</style>
+<header>Delivery support</header><div id="log"></div>
+<form id="f"><input id="t" autocomplete="off" placeholder="Type a message"><button>Send</button></form>
 <script>
-const url = "/api/conversations/" + location.pathname.split("/").pop() + "/messages";
-let shown = 0;
-async function load(){
-  const r = await fetch(url); if(!r.ok) return;
-  const all = (await r.json()).messages;
+const url="/api/conversations/"+location.pathname.split("/").pop()+"/messages";let shown=0;
+async function load(){const r=await fetch(url);if(!r.ok)return;const all=(await r.json()).messages;
+  if(all.length<=shown)return;
   for(const m of all.slice(shown)){const p=document.createElement("p");p.className=m.from;p.textContent=m.text;log.append(p)}
-  shown = Math.max(shown, all.length);
-}
-f.onsubmit = async e => {e.preventDefault(); const text=t.value.trim(); if(!text) return; t.value="";
-  const r = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
-  if(!r.ok) t.value=text; load()};
-load(); setInterval(load,3000);
+  shown=all.length;log.scrollTop=log.scrollHeight}
+f.onsubmit=async e=>{e.preventDefault();const text=t.value.trim();if(!text)return;t.value="";
+  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
+  if(!r.ok)t.value=text;load()};
+load();setInterval(load,3000);
 </script>
